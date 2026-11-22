@@ -1,159 +1,143 @@
-/* 
+/*
 @ Autor: Jhon Esteban Garcia Florez
-@ Descripcion: visibilidad de contraseña y lógica de autenticación conectada al localStorage.
+@ Descripcion: visibilidad de contraseña y lógica de autenticación conectada al backend FastAPI / MySQL.
 */
 
-document.addEventListener('DOMContentLoaded', () => {
-    if (typeof lucide !== 'undefined') {
+const API_URL = "http://127.0.0.1:8000";
+
+const MAPA_ROLES = {
+    1: "admin",
+    2: "instructor",
+    3: "aprendiz",
+    4: "usuario"
+};
+
+function obtenerRutaPorRol(idRol, rolTexto) {
+    // Soporta tanto el id_rol devuelto por el backend como un nombre de rol si llegara en texto
+    if (typeof rolTexto === "string" && rolTexto.trim() !== "") {
+        switch (rolTexto.toLowerCase()) {
+            case "admin":
+            case "administrador":
+                return "../adminPage/admin.html";
+            case "instructor":
+                return "../instructorPage/instructor.html";
+            case "aprendiz":
+                return "../aprendizPage/aprendiz.html";
+            case "usuario":
+                return "../userPage/user.html";
+        }
+    }
+
+    switch (Number(idRol)) {
+        case 1:
+            return "../adminPage/admin.html";
+        case 2:
+            return "../instructorPage/instructor.html";
+        case 3:
+            return "../aprendizPage/aprendiz.html";
+        case 4:
+        default:
+            return "../userPage/user.html";
+    }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    if (typeof lucide !== "undefined") {
         lucide.createIcons();
     }
 
-    const toggleButtons = document.querySelectorAll('.btn-toggle-password');
+    const toggleButtons = document.querySelectorAll(".btn-toggle-password");
 
     toggleButtons.forEach(button => {
-        button.addEventListener('click', () => {
-            const targetId = button.getAttribute('data-target');
+        button.addEventListener("click", () => {
+            const targetId = button.getAttribute("data-target");
             const input = document.getElementById(targetId);
 
             if (input) {
-                if (input.type === 'password') {
-                    input.type = 'text';
+                if (input.type === "password") {
+                    input.type = "text";
                     button.innerHTML = '<i data-lucide="eye-off"></i>';
-                    button.setAttribute('aria-label', 'Ocultar contraseña');
+                    button.setAttribute("aria-label", "Ocultar contraseña");
                 } else {
-                    input.type = 'password';
+                    input.type = "password";
                     button.innerHTML = '<i data-lucide="eye"></i>';
-                    button.setAttribute('aria-label', 'Mostrar contraseña');
+                    button.setAttribute("aria-label", "Mostrar contraseña");
                 }
 
-                if (typeof lucide !== 'undefined') {
+                if (typeof lucide !== "undefined") {
                     lucide.createIcons();
                 }
             }
         });
     });
 
-
-
-
-
-/* 
-@ Descripcion: Función flecha autoejecutable para asegurar 
-que el Admin Raíz siempre exista.
-*/
-const inicializarAdminRaiz = () => {
-
-    let usuarios = JSON.parse(localStorage.getItem('usuarios')) || [];
-    
-    const correoAdmin = "admin@sena.edu.co";
-    
-    const adminExiste = usuarios.some(user => user.correo === correoAdmin);
-    
-
-    if (!adminExiste) {
-        const adminRaiz = {
-            nombre: "Administrador Master",
-            correo: correoAdmin,
-            contrasena: "admin123",
-            rol: "admin",
-            fechaRegistro: new Date().toISOString()
-        };
-        
-        usuarios.push(adminRaiz);
-        localStorage.setItem('usuarios', JSON.stringify(usuarios));
-        console.log("Administrador raíz inyectado correctamente en el localStorage.");
-    }
-};
-
-inicializarAdminRaiz();
-
-
-
-
-
-/* 
-@ Descripcion: Función flecha para asegurar 
-que el instructor Raíz siempre exista.
-*/
-const inicializarInstructorRaiz = () => {
-
-    let usuarios = JSON.parse(localStorage.getItem('usuarios')) || [];
-    
-    const correoInstructor = "instructor@sena.edu.co";
-    
-    const InstructorExiste = usuarios.some(user => user.correo === correoInstructor);
-    
-
-    if (!InstructorExiste) {
-        const instructorRaiz = {
-            nombre: "Instructor Master",
-            correo: correoInstructor,
-            contrasena: "instructor123",
-            rol: "instructor",
-            fechaRegistro: new Date().toISOString()
-        };
-        
-        usuarios.push(instructorRaiz);
-        localStorage.setItem('usuarios', JSON.stringify(usuarios));
-        console.log("Instructor raíz inyectado correctamente en el localStorage.");
-    }
-};
-
-inicializarInstructorRaiz();
-
-
-
-
-
-
-
-    const formLogin = document.getElementById('formLogin');
+    const formLogin = document.getElementById("formLogin");
 
     if (formLogin) {
-        formLogin.addEventListener('submit', (e) => {
+        formLogin.addEventListener("submit", async (e) => {
             e.preventDefault();
 
-            const email = document.getElementById('email').value.trim();
-            const password = document.getElementById('password').value;
+            const email = document.getElementById("email")?.value.trim() || "";
+            const password = document.getElementById("password")?.value || "";
 
             if (!email || !password) {
-                alert('Por favor, completa todos los campos.');
+                alert("Por favor, completa todos los campos.");
                 return;
             }
 
-            const usuarios = JSON.parse(localStorage.getItem('usuarios')) || [];
+            try {
+                const response = await fetch(`${API_URL}/auth/login`, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        correo: email,
+                        contrasena: password
+                    })
+                });
 
-            const usuarioEncontrado = usuarios.find(user => user.correo === email && user.contrasena === password);
+                const data = await response.json().catch(() => ({}));
 
-            if (usuarioEncontrado) {
-                // Guardamos la sesión activa
-                localStorage.setItem('usuarioActivo', JSON.stringify(usuarioEncontrado));
-
-                alert(`¡Bienvenido/a, ${usuarioEncontrado.nombre}!`);
-
-
-                switch (usuarioEncontrado.rol) {
-                    case 'admin':
-                        window.location.href = '../adminPage/admin.html';
-                        break;
-                    case 'instructor':
-                        window.location.href = '../instructorPage/instructor.html';
-                        break;
-                    case 'aprendiz':
-                        window.location.href = '../aprendizPage/aprendiz.html';
-                        break;
-                    case 'usuario':
-                    default:
-                        window.location.href = '../userPage/user.html';
-                        break;
+                if (!response.ok) {
+                    alert(data.detail || "Correo o contraseña incorrectos.");
+                    return;
                 }
-            } else {
-                alert('Correo o contraseña incorrectos.');
+
+                const usuarioBase = data.usuario || {};
+                const rolNormalizado =
+                    (typeof usuarioBase.rol === "string" && usuarioBase.rol.trim() !== "")
+                        ? usuarioBase.rol.toLowerCase()
+                        : (MAPA_ROLES[Number(usuarioBase.id_rol)] || "usuario");
+
+                const usuario = {
+                    ...usuarioBase,
+                    rol: rolNormalizado
+                };
+
+                const nombreUsuario = usuario.nombre || "Usuario";
+
+                // Se guarda la sesión activa con id_rol y rol normalizado para compatibilidad con authGuard
+                localStorage.setItem("usuarioActivo", JSON.stringify(usuario));
+
+                alert(`¡Bienvenido/a, ${nombreUsuario}!`);
+
+                const destino = obtenerRutaPorRol(usuario.id_rol, usuario.rol);
+                window.location.href = destino;
+            } catch (error) {
+                alert("No se pudo conectar con el servidor. Verifica que FastAPI esté corriendo en http://127.0.0.1:8000.");
             }
         });
     }
 });
-    
+
+
+
+
+
+
+
+
 
 
 

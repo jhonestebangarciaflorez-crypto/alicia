@@ -10,17 +10,11 @@
 </head>
 <body>
 
-    <div class="brand-header">
-        <div class="brand-logo-box">
-            <img src="../global_src/assets/img/logoHD.png" width="44px">
-        </div>
-        <span class="brand-title">ALICIA</span>
-    </div>
 
     <div class="login-container">
         <div class="lock-icon-container">
-            <div class="lock-box">
-                <i data-lucide="shield-check"></i>
+            <div class="logo-container">
+                <img src="../global_src/assets/img/logoHD.png" alt="ALICIA Tutor IA" width="50">
             </div>
         </div>
 
@@ -31,7 +25,7 @@
             <label class="input-label" for="token_o_codigo">CÓDIGO DE VERIFICACIÓN</label>
             <div class="input-group">
                 <i data-lucide="key"></i>
-                <input type="text" id="token_o_codigo" name="token_o_codigo" placeholder="Código de 6 dígitos o Token" required>
+                <input type="text" id="codigo" name="token_o_codigo" placeholder="Código de 6 dígitos o Token" required>
             </div>
 
             <label class="input-label" for="nueva_contrasena">NUEVA CONTRASEÑA</label>
@@ -46,9 +40,12 @@
         <div id="mensaje-respuesta" style="margin-top: 15px;"></div>
 
         <div class="back-link-container">
-            <a href="#">Volver al Inicio de Sesión</a>
+            <a href="./inicioSesion.html">Volver al Inicio de Sesión</a>
         </div>
     </div>
+        
+    <script>lucide.createIcons();</script>
+    <script src="src/js/recuperacion.js"></script>
 </body>
 </html>
 
