@@ -1,97 +1,148 @@
-/* 
-@ Descripcion: Lógica para la gestión de fichas: apertura/celta de modal, 
-guardado en localStorage, conteo de fichas activas y renderizado dinámico de tarjetas.
+/*
+@ Descripcion: Lógica limpia para la gestión de fichas conectada a FastAPI / MySQL.
 */
 
-document.addEventListener('DOMContentLoaded', () => {
-    const btnAbrirModal = document.getElementById('btnAbrirModalFicha');
-    const modalFicha = document.getElementById('modalNuevaFicha');
-    const cerrarModalBtn = document.getElementById('cerrarModalFichaBtn');
-    const cancelarModalBtn = document.getElementById('cancelarModalFichaBtn');
-    const formCrearFicha = document.getElementById('formCrearFicha');
-    const contenedorFichas = document.getElementById('contenedorFichas');
-    const contadorFichasActivas = document.getElementById('contadorFichasActivas');
+const API_URL_FICHAS = "http://127.0.0.1:8000";
 
-    // 1. Control del Modal
-    if (btnAbrirModal && modalFicha) {
-        btnAbrirModal.addEventListener('click', () => {
-            modalFicha.style.display = 'flex';
-        });
+async function crearFichaEnBackend(payload) {
+    const response = await fetch(`${API_URL_FICHAS}/fichas`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify(payload)
+    });
 
-        const cerrarModal = () => {
-            modalFicha.style.display = 'none';
-            if (formCrearFicha) formCrearFicha.reset();
-        };
+    const data = await response.json().catch(() => ({}));
 
-        if (cerrarModalBtn) cerrarModalBtn.addEventListener('click', cerrarModal);
-        if (cancelarModalBtn) cancelarModalBtn.addEventListener('click', cerrarModal);
-
-        // 2. Guardar nueva ficha en el localStorage
-        if (formCrearFicha) {
-            formCrearFicha.addEventListener('submit', (e) => {
-                e.preventDefault();
-
-                const codigo = document.getElementById('codigoFicha').value.trim().toUpperCase();
-                const programa = document.getElementById('nombrePrograma').value.trim();
-                const profesor = document.getElementById('nombreProfesor').value.trim();
-                const estado = document.getElementById('estadoFicha').value;
-
-                let fichas = JSON.parse(localStorage.getItem('fichas')) || [];
-
-                // Validar si la ficha ya existe
-                const fichaExiste = fichas.some(f => f.codigo === codigo);
-                if (fichaExiste) {
-                    alert('Ya existe una ficha registrada con este código.');
-                    return;
-                }
-
-                const nuevaFicha = {
-                    codigo: codigo,
-                    programa: programa,
-                    profesor: profesor,
-                    estado: estado,
-                    estudiantes: Math.floor(Math.random() * 15) + 20, // Número simulado de estudiantes aleatorio
-                    talleres: Math.floor(Math.random() * 5) + 3,      // Talleres simulados
-                    promedio: (Math.random() * 1.5 + 3.5).toFixed(1)   // Promedio simulado (ej. 4.2)
-                };
-
-                fichas.push(nuevaFicha);
-                localStorage.setItem('fichas', JSON.stringify(fichas));
-
-                alert('¡Ficha registrada exitosamente!');
-                cerrarModal();
-                cargarFichas();
-            });
-        }
+    if (!response.ok) {
+        throw new Error(data.detail || "No se pudo registrar la ficha.");
     }
 
-    // 3. Función para renderizar fichas y actualizar el contador
-    function cargarFichas() {
+    return data;
+}
+
+async function obtenerFichasDesdeBackend() {
+    const response = await fetch(`${API_URL_FICHAS}/fichas`, {
+        method: "GET",
+        headers: {
+            "Content-Type": "application/json"
+        }
+    });
+
+    const data = await response.json().catch(() => ([]));
+
+    if (!response.ok) {
+        throw new Error(data.detail || "No se pudieron cargar las fichas desde la base de datos.");
+    }
+
+    return Array.isArray(data) ? data : [];
+}
+
+async function actualizarFichaEnBackend(idFicha, payload) {
+    const response = await fetch(`${API_URL_FICHAS}/fichas/${idFicha}`, {
+        method: "PUT",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify(payload)
+    });
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+        throw new Error(data.detail || "No se pudo actualizar la ficha.");
+    }
+
+    return data;
+}
+
+async function eliminarFichaEnBackend(idFicha) {
+    const response = await fetch(`${API_URL_FICHAS}/fichas/${idFicha}`, {
+        method: "DELETE",
+        headers: {
+            "Content-Type": "application/json"
+        }
+    });
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+        throw new Error(data.detail || "No se pudo eliminar la ficha.");
+    }
+
+    return data;
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    const btnAbrirModal = document.getElementById("btnAbrirModalFicha");
+    const modalFicha = document.getElementById("modalNuevaFicha");
+    const cerrarModalBtn = document.getElementById("cerrarModalFichaBtn");
+    const cancelarModalBtn = document.getElementById("cancelarModalFichaBtn");
+    const formCrearFicha = document.getElementById("formCrearFicha");
+
+    const modalEditarFicha = document.getElementById("modalEditarFicha");
+    const cerrarModalEditarFichaBtn = document.getElementById("cerrarModalEditarFichaBtn");
+    const cancelarModalEditarFichaBtn = document.getElementById("cancelarModalEditarFichaBtn");
+    const formEditarFicha = document.getElementById("formEditarFicha");
+
+    const contenedorFichas = document.getElementById("contenedorFichas");
+    const contadorFichasActivas = document.getElementById("contadorFichasActivas");
+
+    let fichasCache = [];
+    let fichaEditandoId = null;
+
+    const cerrarModal = () => {
+        if (modalFicha) modalFicha.style.display = "none";
+        if (formCrearFicha) formCrearFicha.reset();
+    };
+
+    const cerrarModalEditar = () => {
+        fichaEditandoId = null;
+        if (modalEditarFicha) modalEditarFicha.style.display = "none";
+        if (formEditarFicha) formEditarFicha.reset();
+    };
+
+    if (btnAbrirModal && modalFicha) {
+        btnAbrirModal.addEventListener("click", () => {
+            modalFicha.style.display = "flex";
+        });
+    }
+
+    if (cerrarModalBtn) cerrarModalBtn.addEventListener("click", cerrarModal);
+    if (cancelarModalBtn) cancelarModalBtn.addEventListener("click", cerrarModal);
+
+    if (cerrarModalEditarFichaBtn) cerrarModalEditarFichaBtn.addEventListener("click", cerrarModalEditar);
+    if (cancelarModalEditarFichaBtn) cancelarModalEditarFichaBtn.addEventListener("click", cerrarModalEditar);
+
+    function renderizarFichas(fichas) {
         if (!contenedorFichas) return;
 
-        // Fichas por defecto iniciales si el localStorage está vacío
-        let fichas = JSON.parse(localStorage.getItem('fichas'));
-        if (!fichas || fichas.length === 0) {
-            fichas = [
-                { codigo: "PROG-2026-A", programa: "Análisis y Desarrollo de Software", profesor: "Prof. Ana Gómez", estado: "activa", estudiantes: 28, talleres: 6, promedio: "4.3" },
-                { codigo: "PROG-2026-B", programa: "Análisis y Desarrollo de Software", profesor: "Prof. Luis Torres", estado: "activa", estudiantes: 30, talleres: 5, promedio: "4.1" },
-                { codigo: "WEB-2026-A", programa: "Desarrollo Web Front End", profesor: "Prof. Andrea Ruiz", estado: "activa", estudiantes: 25, talleres: 7, promedio: "4.5" },
-                { codigo: "DATA-2026-B", programa: "Análisis de Datos", profesor: "Prof. Marcos Silva", estado: "cerrada", estudiantes: 22, talleres: 4, promedio: "3.9" }
-            ];
-            localStorage.setItem('fichas', JSON.stringify(fichas));
-        }
-
-        // Calcular fichas activas
-        const activas = fichas.filter(f => f.estado === 'activa').length;
+        const activas = fichas.filter(f => String(f.estado_ficha || "").toLowerCase() === "activa").length;
         if (contadorFichasActivas) {
             contadorFichasActivas.textContent = `${activas} fichas activas`;
         }
 
-        let htmlTarjetas = '';
+        if (fichas.length === 0) {
+            contenedorFichas.innerHTML = `
+                <div class="col-12">
+                    <div class="card border-0 shadow-sm rounded-4 p-4 text-center text-muted">
+                        No hay fichas registradas en la base de datos todavía.
+                    </div>
+                </div>
+            `;
+            return;
+        }
 
-        fichas.forEach((ficha, index) => {
-            const esActiva = ficha.estado === 'activa';
-            const badgeClass = esActiva ? 'bg-success bg-opacity-10 text-success' : 'bg-secondary bg-opacity-10 text-secondary';
+        let htmlTarjetas = "";
+
+        fichas.forEach((ficha) => {
+            const estadoTexto = ficha.estado_ficha || "Activa";
+            const esActiva = estadoTexto.toLowerCase() === "activa";
+            const badgeClass = esActiva
+                ? "bg-success bg-opacity-10 text-success"
+                : "bg-secondary bg-opacity-10 text-secondary";
+            const instructorTexto = ficha.nombre_instructor || "Sin asignar";
 
             htmlTarjetas += `
                 <div class="col-lg-6">
@@ -99,17 +150,18 @@ document.addEventListener('DOMContentLoaded', () => {
                         <div class="d-flex justify-content-between align-items-start mb-2">
                             <div>
                                 <div class="d-flex align-items-center gap-2 mb-1">
-                                    <h5 class="fw-bold mb-0">${ficha.codigo}</h5>
-                                    <span class="badge ${badgeClass} px-2 py-1 rounded-pill small">${ficha.estado}</span>
+                                    <h5 class="fw-bold mb-0">${ficha.numero_ficha}</h5>
+                                    <span class="badge ${badgeClass} px-2 py-1 rounded-pill small">${estadoTexto}</span>
                                 </div>
-                                <p class="text-secondary small mb-1">${ficha.programa}</p>
-                                <p class="text-muted small mb-0">${ficha.profesor}</p>
+                                <p class="text-secondary small mb-1">${ficha.programa_formacion}</p>
+                                <p class="text-muted small mb-1">Instructor: ${instructorTexto}</p>
+                                <p class="text-muted small mb-0">Jornada: ${ficha.jornada}</p>
                             </div>
                             <div class="d-flex gap-2">
-                                <button class="btn btn-sm btn-light text-secondary border-0 p-1 rounded-2 btn-editar-ficha" data-index="${index}" title="Editar ficha">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7d8da1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
+                                <button type="button" class="btn btn-sm btn-light text-secondary border-0 p-1 rounded-2 btn-editar-ficha" data-id="${ficha.id_ficha}" title="Editar ficha">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7d8da1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
                                 </button>
-                                <button class="btn btn-sm btn-light text-danger border-0 p-1 rounded-2 btn-eliminar-ficha" data-index="${index}" title="Eliminar ficha">
+                                <button type="button" class="btn btn-sm btn-light text-danger border-0 p-1 rounded-2 btn-eliminar-ficha" data-id="${ficha.id_ficha}" title="Eliminar ficha">
                                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#FF4D4D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                         <path d="M9 3h6v2H9z"/>
                                         <path d="M3 6h18"/>
@@ -120,21 +172,6 @@ document.addEventListener('DOMContentLoaded', () => {
                                 </button>
                             </div>
                         </div>
-                        <hr class="text-muted opacity-25 my-3">
-                        <div class="row text-center">
-                            <div class="col-4">
-                                <h4 class="fw-bold mb-0 text-dark">${ficha.estudiantes}</h4>
-                                <small class="text-muted">Estudiantes</small>
-                            </div>
-                            <div class="col-4">
-                                <h4 class="fw-bold mb-0 text-dark">${ficha.talleres}</h4>
-                                <small class="text-muted">Talleres</small>
-                            </div>
-                            <div class="col-4">
-                                <h4 class="fw-bold mb-0" style="color: #6366f1;">${ficha.promedio}</h4>
-                                <small class="text-muted">Promedio</small>
-                            </div>
-                        </div>
                     </div>
                 </div>
             `;
@@ -143,89 +180,176 @@ document.addEventListener('DOMContentLoaded', () => {
         contenedorFichas.innerHTML = htmlTarjetas;
     }
 
-    // 4. Eliminar ficha
-    document.addEventListener('click', (e) => {
-        const btnEliminar = e.target.closest('.btn-eliminar-ficha');
-        if (btnEliminar) {
-            const index = btnEliminar.getAttribute('data-index');
-            let fichas = JSON.parse(localStorage.getItem('fichas')) || [];
+    async function cargarFichas() {
+        if (!contenedorFichas) return;
 
-            if (confirm(`¿Deseas eliminar la ficha ${fichas[index].codigo}?`)) {
-                fichas.splice(index, 1);
-                localStorage.setItem('fichas', JSON.stringify(fichas));
-                cargarFichas();
-            }
+        contenedorFichas.innerHTML = `
+            <div class="col-12">
+                <div class="card border-0 shadow-sm rounded-4 p-4 text-center text-muted">
+                    Cargando fichas desde la base de datos...
+                </div>
+            </div>
+        `;
+
+        try {
+            fichasCache = await obtenerFichasDesdeBackend();
+            renderizarFichas(fichasCache);
+        } catch (error) {
+            contenedorFichas.innerHTML = `
+                <div class="col-12">
+                    <div class="card border-0 shadow-sm rounded-4 p-4 text-center text-danger">
+                        ${error.message || "Error al cargar las fichas."}
+                    </div>
+                </div>
+            `;
         }
-    });
+    }
 
-    // Cargar fichas al iniciar
+    if (formCrearFicha) {
+        formCrearFicha.addEventListener("submit", async (e) => {
+            e.preventDefault();
+
+            const numeroFicha = document.getElementById("codigoFicha")?.value.trim().toUpperCase() || "";
+            const programaFormacion = document.getElementById("nombrePrograma")?.value.trim() || "";
+            const nombreInstructor = document.getElementById("nombreProfesor")?.value.trim() || "";
+            const jornada = document.getElementById("jornadaFicha")?.value.trim() || "";
+            const estadoFicha = document.getElementById("estadoFicha")?.value || "Activa";
+            const btnSubmit = formCrearFicha.querySelector('button[type="submit"]');
+
+            if (!numeroFicha || !programaFormacion || !nombreInstructor || !jornada) {
+                alert("Por favor, completa todos los campos de la ficha.");
+                return;
+            }
+
+            const payload = {
+                numero_ficha: numeroFicha,
+                programa_formacion: programaFormacion,
+                nombre_instructor: nombreInstructor,
+                jornada,
+                estado_ficha: estadoFicha
+            };
+
+            if (btnSubmit) btnSubmit.disabled = true;
+
+            try {
+                await crearFichaEnBackend(payload);
+                alert("¡Ficha registrada exitosamente en la base de datos!");
+                cerrarModal();
+                await cargarFichas();
+            } catch (error) {
+                alert(error.message || "Error de conexión al registrar la ficha.");
+            } finally {
+                if (btnSubmit) btnSubmit.disabled = false;
+            }
+        });
+    }
+
+    if (formEditarFicha) {
+        formEditarFicha.addEventListener("submit", async (e) => {
+            e.preventDefault();
+
+            const inputEditIdVal = document.getElementById("editIndexFicha")?.value;
+            const idFicha = Number(fichaEditandoId ?? inputEditIdVal);
+            const numeroFicha = document.getElementById("editCodigoFicha")?.value.trim().toUpperCase() || "";
+            const programaFormacion = document.getElementById("editNombrePrograma")?.value.trim() || "";
+            const nombreInstructor = document.getElementById("editNombreProfesor")?.value.trim() || "";
+            const jornada = document.getElementById("editJornadaFicha")?.value.trim() || "";
+            const estadoFicha = document.getElementById("editEstadoFicha")?.value || "Activa";
+            const btnSubmit = formEditarFicha.querySelector('button[type="submit"]');
+
+            if (!idFicha || Number.isNaN(idFicha)) {
+                alert("Error interno: no se detectó el ID de la ficha.");
+                return;
+            }
+
+            if (!numeroFicha || !programaFormacion || !nombreInstructor || !jornada) {
+                alert("Por favor, completa todos los campos obligatorios.");
+                return;
+            }
+
+            const payload = {
+                numero_ficha: numeroFicha,
+                programa_formacion: programaFormacion,
+                nombre_instructor: nombreInstructor,
+                jornada,
+                estado_ficha: estadoFicha
+            };
+
+            if (btnSubmit) btnSubmit.disabled = true;
+
+            try {
+                await actualizarFichaEnBackend(idFicha, payload);
+                alert("¡Ficha actualizada exitosamente en la base de datos!");
+                cerrarModalEditar();
+                await cargarFichas();
+            } catch (error) {
+                alert(error.message || "Error al actualizar la ficha.");
+            } finally {
+                if (btnSubmit) btnSubmit.disabled = false;
+            }
+        });
+    }
+
+    if (contenedorFichas) {
+        contenedorFichas.addEventListener("click", async (e) => {
+            const btnEditar = e.target.closest(".btn-editar-ficha");
+            if (btnEditar && modalEditarFicha) {
+                const idFicha = Number(btnEditar.getAttribute("data-id"));
+                const ficha = fichasCache.find(f => Number(f.id_ficha) === idFicha);
+
+                if (ficha) {
+                    fichaEditandoId = Number(ficha.id_ficha);
+
+                    const hiddenId = document.getElementById("editIndexFicha");
+                    if (hiddenId) hiddenId.value = String(ficha.id_ficha);
+
+                    document.getElementById("editCodigoFicha").value = ficha.numero_ficha || "";
+                    document.getElementById("editNombrePrograma").value = ficha.programa_formacion || "";
+
+                    const inputInstructor = document.getElementById("editNombreProfesor");
+                    if (inputInstructor) {
+                        inputInstructor.value = ficha.nombre_instructor || "";
+                    }
+
+                    const selectJornada = document.getElementById("editJornadaFicha");
+                    if (selectJornada) {
+                        selectJornada.value = ficha.jornada || "Mañana";
+                    }
+
+                    const selectEstado = document.getElementById("editEstadoFicha");
+                    if (selectEstado) {
+                        const esCerrada = String(ficha.estado_ficha || "").toLowerCase() === "cerrada";
+                        selectEstado.value = esCerrada ? "cerrada" : "activa";
+                    }
+
+                    modalEditarFicha.style.display = "flex";
+                }
+                return;
+            }
+
+            const btnEliminar = e.target.closest(".btn-eliminar-ficha");
+            if (btnEliminar) {
+                const idFicha = Number(btnEliminar.getAttribute("data-id"));
+                const ficha = fichasCache.find(f => Number(f.id_ficha) === idFicha);
+                const codigoTexto = ficha ? ficha.numero_ficha : `ID ${idFicha}`;
+
+                if (confirm(`¿Deseas eliminar la ficha ${codigoTexto}?`)) {
+                    try {
+                        await eliminarFichaEnBackend(idFicha);
+                        alert("Ficha eliminada correctamente de la base de datos.");
+                        await cargarFichas();
+                    } catch (error) {
+                        alert(error.message || "Error al eliminar la ficha.");
+                    }
+                }
+            }
+        });
+    }
+
     cargarFichas();
 });
 
 
 
 
-/* 
-@ Descripcion: Lógica para abrir el modal de edición de fichas, 
-rellenarlo con los datos actuales y actualizar el localStorage.
-*/
-document.addEventListener('DOMContentLoaded', () => {
-    const modalEditarFicha = document.getElementById('modalEditarFicha');
-    const cerrarModalEditarFichaBtn = document.getElementById('cerrarModalEditarFichaBtn');
-    const cancelarModalEditarFichaBtn = document.getElementById('cancelarModalEditarFichaBtn');
-    const formEditarFicha = document.getElementById('formEditarFicha');
-
-    const cerrarModalEditar = () => {
-        if (modalEditarFicha) modalEditarFicha.style.display = 'none';
-    };
-
-    if (cerrarModalEditarFichaBtn) cerrarModalEditarFichaBtn.addEventListener('click', cerrarModalEditar);
-    if (cancelarModalEditarFichaBtn) cancelarModalEditarFichaBtn.addEventListener('click', cerrarModalEditar);
-
-    // 1. Escuchar clics en los botones de editar de las tarjetas de fichas
-    document.addEventListener('click', (e) => {
-        const btnEditar = e.target.closest('.btn-editar-ficha');
-        if (btnEditar && modalEditarFicha) {
-            const index = btnEditar.getAttribute('data-index');
-            const fichas = JSON.parse(localStorage.getItem('fichas')) || [];
-            const ficha = fichas[index];
-
-            if (ficha) {
-                // Rellenar el formulario con los datos actuales
-                document.getElementById('editIndexFicha').value = index;
-                document.getElementById('editCodigoFicha').value = ficha.codigo || '';
-                document.getElementById('editNombrePrograma').value = ficha.programa || '';
-                document.getElementById('editNombreProfesor').value = ficha.profesor || '';
-                document.getElementById('editEstadoFicha').value = ficha.estado || 'activa';
-
-                // Mostrar el modal
-                modalEditarFicha.style.display = 'flex';
-            }
-        }
-    });
-
-    // 2. Guardar los cambios editados en el localStorage
-    if (formEditarFicha) {
-        formEditarFicha.addEventListener('submit', (e) => {
-            e.preventDefault();
-
-            const index = document.getElementById('editIndexFicha').value;
-            let fichas = JSON.parse(localStorage.getItem('fichas')) || [];
-
-            if (fichas[index]) {
-                fichas[index].codigo = document.getElementById('editCodigoFicha').value.trim().toUpperCase();
-                fichas[index].programa = document.getElementById('editNombrePrograma').value.trim();
-                fichas[index].profesor = document.getElementById('editNombreProfesor').value.trim();
-                fichas[index].estado = document.getElementById('editEstadoFicha').value;
-
-                // Actualizar localStorage
-                localStorage.setItem('fichas', JSON.stringify(fichas));
-
-                alert('¡Ficha actualizada exitosamente!');
-                cerrarModalEditar();
-                location.reload(); // Recargar para actualizar tarjetas y contadores
-            }
-        });
-    }
-});
 

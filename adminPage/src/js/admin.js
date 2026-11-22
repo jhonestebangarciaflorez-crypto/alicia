@@ -1,7 +1,10 @@
 /*
 @ Descripcion: Lógica del panel de administración. Carga dinámica de datos
-para el usuario activo, soporte de id_rol/rol y cierre de sesión.
+para el usuario activo, total de usuarios y fichas activas desde MySQL,
+soporte de id_rol/rol y cierre de sesión.
 */
+
+const API_URL_ADMIN = "http://127.0.0.1:8000";
 
 const MAPA_ROLES_ADMIN = {
     1: "admin",
@@ -25,6 +28,61 @@ function ejecutarCierreSesion() {
     localStorage.removeItem("usuarioActivo");
     alert("Sesión cerrada correctamente.");
     window.location.href = "../mainPage/inicioSesion.html";
+}
+
+async function cargarTotalUsuariosDesdeBD(elementoContador) {
+    if (!elementoContador) return;
+
+    try {
+        const response = await fetch(`${API_URL_ADMIN}/usuarios/count`, {
+            method: "GET",
+            headers: {
+                "Content-Type": "application/json"
+            }
+        });
+
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+            throw new Error(data.detail || "No se pudo obtener el total de usuarios.");
+        }
+
+        const total = typeof data.total_usuarios === "number"
+            ? data.total_usuarios
+            : Number(data.total ?? 0);
+
+        elementoContador.textContent = Number.isFinite(total) ? total : 0;
+    } catch (error) {
+        elementoContador.textContent = "—";
+    }
+}
+
+async function cargarFichasActivasDesdeBD(elementoContador) {
+    if (!elementoContador) return;
+
+    try {
+        const response = await fetch(`${API_URL_ADMIN}/fichas`, {
+            method: "GET",
+            headers: {
+                "Content-Type": "application/json"
+            }
+        });
+
+        const data = await response.json().catch(() => ([]));
+
+        if (!response.ok) {
+            throw new Error(data.detail || "No se pudieron obtener las fichas.");
+        }
+
+        const fichas = Array.isArray(data) ? data : [];
+        const fichasActivasCount = fichas.filter(
+            f => String(f.estado_ficha || "").trim().toLowerCase() === "activa"
+        ).length;
+
+        elementoContador.textContent = fichasActivasCount;
+    } catch (error) {
+        elementoContador.textContent = "—";
+    }
 }
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -78,14 +136,19 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    // Mantiene compatibilidad con localStorage si existe, sin romper si está vacío tras migrar a MySQL
+    // Total de usuarios contado directamente en MySQL mediante COUNT
+    const cardUsuariosTotales =
+        document.getElementById("contadorUsuariosTotales") ||
+        document.querySelector(".col-sm-6.col-xl-3:nth-child(1) h3");
+
+    cargarTotalUsuariosDesdeBD(cardUsuariosTotales);
+
+    // Total de fichas activas consultado desde MySQL vía GET /fichas
+    const cardFichasActivasAdmin = document.getElementById("contadorFichasAdmin");
+    cargarFichasActivasDesdeBD(cardFichasActivasAdmin);
+
+    // Mantiene compatibilidad con localStorage si existe para registros recientes sin romper si está vacío
     const usuarios = JSON.parse(localStorage.getItem("usuarios")) || [];
-
-    const cardUsuariosTotales = document.querySelector(".col-sm-6.col-xl-3:nth-child(1) h3");
-    if (cardUsuariosTotales && usuarios.length > 0) {
-        cardUsuariosTotales.textContent = usuarios.length;
-    }
-
     const contenedorRegistros = document.querySelector(".col-lg-7 .card .d-flex.flex-column.gap-3");
 
     if (contenedorRegistros && usuarios.length > 0) {
@@ -150,20 +213,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 });
 
-/*
-@ Descripcion: Cargar dinámicamente el número de fichas activas en el Dashboard del Administrador.
-*/
-document.addEventListener("DOMContentLoaded", () => {
-    const cardFichasActivasAdmin = document.getElementById("contadorFichasAdmin");
 
-    if (cardFichasActivasAdmin) {
-        const fichas = JSON.parse(localStorage.getItem("fichas")) || [];
-        if (fichas.length > 0) {
-            const fichasActivasCount = fichas.filter(f => f.estado === "activa").length;
-            cardFichasActivasAdmin.textContent = fichasActivasCount;
-        }
-    }
-});
 
 
 

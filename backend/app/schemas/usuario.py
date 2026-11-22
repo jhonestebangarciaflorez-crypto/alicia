@@ -39,7 +39,13 @@ class UsuarioRespuesta(UsuarioBase):
 
 
 
-
+# 5. Esquema para actualizar un usuario existente desde administración
+class UsuarioActualizar(BaseModel):
+    nombre: Optional[str] = Field(None, min_length=2, max_length=100)
+    apellidos: Optional[str] = Field(None, max_length=100)
+    correo: Optional[EmailStr] = None
+    id_rol: Optional[int] = None
+    estado_cuenta: Optional[str] = None
 
 
         

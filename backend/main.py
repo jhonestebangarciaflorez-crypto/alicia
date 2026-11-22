@@ -4,6 +4,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.auth import router as auth_router
 from app.db.database import Base, engine
 
+from app.api.auth import router as auth_router
+from app.api.usuarios import router as usuarios_router
+
+from app.api.fichas import router as fichas_router
+from app.models.ficha import Ficha
 # 1. Crear automáticamente las tablas en MySQL si aún no existen
 Base.metadata.create_all(bind=engine)
 
@@ -28,7 +33,8 @@ app.add_middleware(
 
 # 4. Registrar los routers de la API (/auth/registro, /auth/login, etc.)
 app.include_router(auth_router)
-
+app.include_router(usuarios_router)
+app.include_router(fichas_router)
 
 # 5. Ruta raíz de verificación de estado de la API
 @app.get("/")
