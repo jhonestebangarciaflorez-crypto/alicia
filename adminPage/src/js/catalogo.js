@@ -1,10 +1,10 @@
 /* 
-@ Descripcion: Lógica completa para el catálogo: gestión de modales interactivos, 
+@ Descripcion: Logica catalogo y su gestion de modales interactivos, 
 almacenamiento en localStorage, y filtrado simultáneo por búsqueda de texto, tecnología y nivel.
 */
 
 document.addEventListener('DOMContentLoaded', () => {
-    // Referencias del Modal y Creación
+    // referencias del Modal y Creación
     const btnAbrirModal = document.getElementById('btnAbrirModalTema');
     const modalTema = document.getElementById('modalNuevoTema');
     const cerrarModalBtn = document.getElementById('cerrarModalTemaBtn');
@@ -13,7 +13,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const contenedorCatalogo = document.getElementById('contenedorCatalogoTemas');
     const contadorTemas = document.getElementById('contadorTemasPublicados');
 
-    // Elementos del Formulario Modal
+    // elementos del Formulario Modal
     const grupoLenguaje = document.getElementById('grupoLenguaje');
     const inputTecnologia = document.getElementById('tecnologiaTema');
     const grupoNivel = document.getElementById('grupoNivel');
@@ -21,17 +21,17 @@ document.addEventListener('DOMContentLoaded', () => {
     const inputArchivo = document.getElementById('archivoRecurso');
     const nombreArchivoLabel = document.getElementById('nombreArchivoLabel');
 
-    // Elementos de Búsqueda y Filtros
+    // elementos de Búsqueda y Filtros
     const inputBusqueda = document.getElementById('inputBusquedaTema');
     const grupoFiltrosTecnologia = document.getElementById('grupoFiltrosTecnologia');
     const grupoFiltrosNivel = document.getElementById('grupoFiltrosNivel');
 
-    // Variables de Estado para Filtrado
+    // variables de Estado para Filtrado
     let textoBusqueda = '';
     let tecnologiaActual = 'todos';
     let nivelActual = 'todos';
 
-    // 1. Selección Interactiva de Lenguaje en el Modal
+    // selección de Lenguaje
     if (grupoLenguaje) {
         grupoLenguaje.addEventListener('click', (e) => {
             const card = e.target.closest('.opcion-card');
@@ -52,7 +52,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // 2. Selección Interactiva de Nivel en el Modal
+    // selección de Nivel en el Modal
     if (grupoNivel) {
         grupoNivel.addEventListener('click', (e) => {
             const card = e.target.closest('.nivel-card');
@@ -71,7 +71,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // 3. Nombre del archivo adjunto
+    // nombre del archivo adjunto
     if (inputArchivo) {
         inputArchivo.addEventListener('change', (e) => {
             if (e.target.files.length > 0) {
@@ -82,7 +82,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // 4. Control del Modal (Abrir/Cerrar/Guardar)
+    //  Control del Modal 
     if (btnAbrirModal && modalTema) {
         btnAbrirModal.addEventListener('click', () => {
             modalTema.style.display = 'flex';

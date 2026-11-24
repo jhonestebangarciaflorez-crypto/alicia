@@ -1,5 +1,5 @@
 /*
-@ Descripcion: Lógica limpia para la gestión de fichas conectada a FastAPI / MySQL.
+@ Descripcion: gestión de fichas conectada a fastapi y mysql.
 */
 
 const API_URL_FICHAS = "http://127.0.0.1:8000";
@@ -212,7 +212,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const numeroFicha = document.getElementById("codigoFicha")?.value.trim().toUpperCase() || "";
             const programaFormacion = document.getElementById("nombrePrograma")?.value.trim() || "";
             const nombreInstructor = document.getElementById("nombreProfesor")?.value.trim() || "";
-            const jornada = document.getElementById("jornadaFicha")?.value.trim() || "";
+            const jornada = document.getElementById("JornadaFicha")?.value.trim() || "";
             const estadoFicha = document.getElementById("estadoFicha")?.value || "Activa";
             const btnSubmit = formCrearFicha.querySelector('button[type="submit"]');
 

@@ -1,7 +1,6 @@
 /*
-@ Descripcion: Lógica del panel de administración. Carga dinámica de datos
-para el usuario activo, total de usuarios y fichas activas desde MySQL,
-soporte de id_rol/rol y cierre de sesión.
+@ Descripcion: Logica del panel de administración y Cargar los datos
+para el usuario, total de usuarios y fichas activas desde MySQL y cierre de sesión.
 */
 
 const API_URL_ADMIN = "http://127.0.0.1:8000";
@@ -86,9 +85,6 @@ async function cargarFichasActivasDesdeBD(elementoContador) {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-    // ==========================================
-    // FUNCIÓN AUXILIAR PARA OBTENER LA IMAGEN
-    // ==========================================
     function obtenerAvatarUsuario(user) {
         if (user && user.foto && user.foto.trim() !== "") {
             return user.foto;
@@ -136,18 +132,15 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    // Total de usuarios contado directamente en MySQL mediante COUNT
     const cardUsuariosTotales =
         document.getElementById("contadorUsuariosTotales") ||
         document.querySelector(".col-sm-6.col-xl-3:nth-child(1) h3");
 
     cargarTotalUsuariosDesdeBD(cardUsuariosTotales);
 
-    // Total de fichas activas consultado desde MySQL vía GET /fichas
     const cardFichasActivasAdmin = document.getElementById("contadorFichasAdmin");
     cargarFichasActivasDesdeBD(cardFichasActivasAdmin);
 
-    // Mantiene compatibilidad con localStorage si existe para registros recientes sin romper si está vacío
     const usuarios = JSON.parse(localStorage.getItem("usuarios")) || [];
     const contenedorRegistros = document.querySelector(".col-lg-7 .card .d-flex.flex-column.gap-3");
 
@@ -196,7 +189,7 @@ document.addEventListener("DOMContentLoaded", () => {
         contenedorRegistros.innerHTML = htmlRegistros;
     }
 
-    // Cierre de sesión: busca #logoutBtn o cualquier botón/enlace con data-logout / texto "Cerrar sesión"
+
     const btnLogout =
         document.getElementById("logoutBtn") ||
         document.querySelector("[data-logout]") ||
