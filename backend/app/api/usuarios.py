@@ -6,6 +6,9 @@ from app.db.database import get_db
 from app.models.usuario import Usuario
 from app.schemas.usuario import UsuarioActualizar, UsuarioRespuesta
 
+from pydantic import BaseModel, Field
+from app.core.security import generar_hash_contrasena, verificar_contrasena
+
 router = APIRouter(
     prefix="/usuarios",
     tags=["Usuarios"],
@@ -85,3 +88,40 @@ def eliminar_usuario(id_usuario: int, db: Session = Depends(get_db)):
     db.delete(usuario)
     db.commit()
     return {"mensaje": "Usuario eliminado correctamente."}
+
+
+
+class CambiarPasswordRequest(BaseModel):
+    contrasena_actual: str = Field(..., min_length=1)
+    nueva_contrasena: str = Field(..., min_length=4)
+
+
+@router.put("/{id_usuario}/cambiar-password")
+def cambiar_password_usuario(
+    id_usuario: int,
+    datos: CambiarPasswordRequest,
+    db: Session = Depends(get_db),
+):
+    usuario = db.query(Usuario).filter(Usuario.id_usuario == id_usuario).first()
+    if not usuario:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Usuario no encontrado.",
+        )
+
+    if not verificar_contrasena(datos.contrasena_actual, usuario.contrasena):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="La contraseña actual ingresada es incorrecta.",
+        )
+
+    if datos.contrasena_actual == datos.nueva_contrasena:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="La nueva contraseña debe ser diferente a la actual.",
+        )
+
+    usuario.contrasena = generar_hash_contrasena(datos.nueva_contrasena)
+    db.commit()
+
+    return {"mensaje": "Contraseña actualizada exitosamente."}

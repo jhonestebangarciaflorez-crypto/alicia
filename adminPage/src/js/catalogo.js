@@ -3,6 +3,28 @@
 almacenamiento en localStorage, y filtrado simultáneo por búsqueda de texto, tecnología y nivel.
 */
 
+const URL_SERVIDOR = "http://192.168.1.45:8000/preguntar";
+
+async function consultarAlicia(preguntaUsuario) {
+    const respuesta = await fetch(URL_SERVIDOR, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ pregunta: preguntaUsuario })
+    });
+
+    const datos = await respuesta.json().catch(() => ({}));
+
+    if (!respuesta.ok) {
+        throw new Error(datos.detail || datos.error || "No se pudo obtener respuesta del servidor de IA.");
+    }
+
+    return datos.respuesta ?? datos.mensaje ?? "Sin respuesta del tutor IA.";
+}
+
+
+
 document.addEventListener('DOMContentLoaded', () => {
     // referencias del Modal y Creación
     const btnAbrirModal = document.getElementById('btnAbrirModalTema');
@@ -341,6 +363,62 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Inicializar catálogo al cargar la página
     cargarCatalogo();
+
+
+    const formChatIA = document.getElementById('formChatIA');
+    const inputPreguntaIA = document.getElementById('inputPreguntaIA');
+    const btnEnviarPreguntaIA = document.getElementById('btnEnviarPreguntaIA');
+    const historialChatIA = document.getElementById('historialChatIA');
+
+    function agregarMensajeChat(texto, remitente = 'ia', esTemporal = false) {
+        if (!historialChatIA) return null;
+
+        const burbuja = document.createElement('div');
+        burbuja.className = remitente === 'usuario'
+            ? 'p-2 px-3 rounded-3 text-white small align-self-end'
+            : 'p-2 px-3 rounded-3 bg-light text-dark small align-self-start border';
+
+        if (remitente === 'usuario') {
+            burbuja.style.backgroundColor = '#6366f1';
+            burbuja.style.maxWidth = '85%';
+        } else {
+            burbuja.style.maxWidth = '90%';
+        }
+
+        burbuja.textContent = texto;
+        if (esTemporal) burbuja.dataset.temporal = 'true';
+
+        historialChatIA.appendChild(burbuja);
+        historialChatIA.scrollTop = historialChatIA.scrollHeight;
+        return burbuja;
+    }
+
+    if (formChatIA && inputPreguntaIA) {
+        formChatIA.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const pregunta = inputPreguntaIA.value.trim();
+            if (!pregunta) return;
+
+            agregarMensajeChat(pregunta, 'usuario');
+            inputPreguntaIA.value = '';
+            if (btnEnviarPreguntaIA) btnEnviarPreguntaIA.disabled = true;
+
+            const burbujaCargando = agregarMensajeChat('ALICIA está pensando...', 'ia', true);
+
+            try {
+                const respuestaIA = await consultarAlicia(pregunta);
+                if (burbujaCargando) burbujaCargando.remove();
+                agregarMensajeChat(respuestaIA, 'ia');
+            } catch (error) {
+                if (burbujaCargando) burbujaCargando.remove();
+                agregarMensajeChat(`Error: ${error.message}`, 'ia');
+            } finally {
+                if (btnEnviarPreguntaIA) btnEnviarPreguntaIA.disabled = false;
+                inputPreguntaIA.focus();
+            }
+        });
+    }
 });
 
 

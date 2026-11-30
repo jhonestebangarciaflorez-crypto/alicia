@@ -1,6 +1,8 @@
+
 /*
 @ Descripcion: Logica del panel de administración y Cargar los datos
-para el usuario, total de usuarios y fichas activas desde MySQL y cierre de sesión.
+para el usuario, total de usuarios, fichas activas y registros recientes
+desde MySQL y cierre de sesión.
 */
 
 const API_URL_ADMIN = "http://127.0.0.1:8000";
@@ -86,7 +88,7 @@ async function cargarFichasActivasDesdeBD(elementoContador) {
 
 document.addEventListener("DOMContentLoaded", () => {
     function obtenerAvatarUsuario(user) {
-        if (user && user.foto && user.foto.trim() !== "") {
+        if (user && typeof user.foto === "string" && user.foto.trim() !== "") {
             return user.foto;
         }
 
@@ -141,54 +143,97 @@ document.addEventListener("DOMContentLoaded", () => {
     const cardFichasActivasAdmin = document.getElementById("contadorFichasAdmin");
     cargarFichasActivasDesdeBD(cardFichasActivasAdmin);
 
-    const usuarios = JSON.parse(localStorage.getItem("usuarios")) || [];
-    const contenedorRegistros = document.querySelector(".col-lg-7 .card .d-flex.flex-column.gap-3");
+    // Registros recientes consultados desde MySQL vía GET /usuarios
+    const contenedorRegistros =
+        document.getElementById("contenedorRegistrosRecientes") ||
+        document.querySelector(".col-lg-7 .card .d-flex.flex-column.gap-3");
 
-    if (contenedorRegistros && usuarios.length > 0) {
-        const ultimosUsuarios = [...usuarios].reverse().slice(0, 3);
-        let htmlRegistros = "";
+    async function cargarRegistrosRecientesDesdeBD() {
+        if (!contenedorRegistros) return;
 
-        ultimosUsuarios.forEach(user => {
-            const rutaImagen = obtenerAvatarUsuario(user);
-            const rolUser = obtenerRolSeguro(user);
+        try {
+            const response = await fetch(`${API_URL_ADMIN}/usuarios`, {
+                method: "GET",
+                headers: {
+                    "Content-Type": "application/json"
+                }
+            });
 
-            let fechaStr = "Reciente";
-            if (user.fechaRegistro) {
-                const fechaObj = new Date(user.fechaRegistro);
-                fechaStr = fechaObj.toLocaleDateString() + " " + fechaObj.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+            const data = await response.json().catch(() => ([]));
+
+            if (!response.ok) {
+                throw new Error(data.detail || "No se pudieron cargar los usuarios recientes.");
             }
 
-            let estiloBadgeBg = "#eef2ff";
-            let estiloBadgeText = "text-primary";
-            let nombreRol = rolUser.charAt(0).toUpperCase() + rolUser.slice(1);
+            const listaUsuarios = Array.isArray(data) ? [...data] : [];
 
-            if (rolUser === "instructor" || rolUser === "profesor") {
-                estiloBadgeBg = "#eefcf4";
-                estiloBadgeText = "text-success";
-            } else if (rolUser === "admin" || rolUser === "administrador") {
-                estiloBadgeBg = "#fdf2f8";
-                estiloBadgeText = "text-danger";
+            if (listaUsuarios.length === 0) {
+                contenedorRegistros.innerHTML = `
+                    <div class="text-muted small">No hay usuarios registrados en la base de datos.</div>
+                `;
+                return;
             }
 
-            htmlRegistros += `
-                <div class="d-flex align-items-center justify-content-between pb-3 border-bottom">
-                    <div class="d-flex align-items-center gap-3">
-                        <div class="rounded-circle overflow-hidden d-flex align-items-center justify-content-center border flex-shrink-0" style="width: 38px; height: 38px; background-color: #f8f9fa;">
-                            <img src="${rutaImagen}" alt="Avatar de ${user.nombre}" style="width: 100%; height: 100%; object-fit: cover;">
+            // Ordenar por id_usuario descendente si existe; si no, invertir el arreglo
+            listaUsuarios.sort((a, b) => {
+                const idA = Number(a.id_usuario ?? 0);
+                const idB = Number(b.id_usuario ?? 0);
+                if (idA && idB) return idB - idA;
+                return 0;
+            });
+
+            const ultimosUsuarios = (
+                listaUsuarios.some(u => u.id_usuario !== undefined)
+                    ? listaUsuarios
+                    : listaUsuarios.reverse()
+            ).slice(0, 3);
+
+            let htmlRegistros = "";
+
+            ultimosUsuarios.forEach((user, idx) => {
+                const rutaImagen = obtenerAvatarUsuario(user);
+                const rolUser = obtenerRolSeguro(user);
+                const nombreCompleto = [user.nombre, user.apellidos].filter(Boolean).join(" ").trim() || "Usuario";
+                const correoTexto = user.correo || "Sin correo";
+                const esUltimo = idx === ultimosUsuarios.length - 1;
+
+                let estiloBadgeBg = "#eef2ff";
+                let estiloBadgeText = "text-primary";
+                let nombreRol = rolUser.charAt(0).toUpperCase() + rolUser.slice(1);
+
+                if (rolUser === "instructor" || rolUser === "profesor") {
+                    estiloBadgeBg = "#eefcf4";
+                    estiloBadgeText = "text-success";
+                } else if (rolUser === "admin" || rolUser === "administrador") {
+                    estiloBadgeBg = "#fdf2f8";
+                    estiloBadgeText = "text-danger";
+                }
+
+                htmlRegistros += `
+                    <div class="d-flex align-items-center justify-content-between ${esUltimo ? "" : "pb-3 border-bottom"}">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="rounded-circle overflow-hidden d-flex align-items-center justify-content-center border flex-shrink-0" style="width: 38px; height: 38px; background-color: #f8f9fa;">
+                                <img src="${rutaImagen}" alt="Avatar de ${nombreCompleto}" style="width: 100%; height: 100%; object-fit: cover;">
+                            </div>
+                            <div>
+                                <span class="d-block fw-semibold text-dark" style="font-size: 0.9rem;">${nombreCompleto}</span>
+                                <small class="text-muted" style="font-size: 0.75rem;">${correoTexto}</small>
+                            </div>
                         </div>
-                        <div>
-                            <span class="d-block fw-semibold text-dark" style="font-size: 0.9rem;">${user.nombre}</span>
-                            <small class="text-muted" style="font-size: 0.75rem;">${user.correo} · ${fechaStr}</small>
-                        </div>
+                        <span class="badge px-3 py-2 rounded-pill fw-normal ${estiloBadgeText}" style="font-size: 0.75rem; background-color: ${estiloBadgeBg};">${nombreRol}</span>
                     </div>
-                    <span class="badge px-3 py-2 rounded-pill fw-normal ${estiloBadgeText}" style="font-size: 0.75rem; background-color: ${estiloBadgeBg};">${nombreRol}</span>
-                </div>
-            `;
-        });
+                `;
+            });
 
-        contenedorRegistros.innerHTML = htmlRegistros;
+            contenedorRegistros.innerHTML = htmlRegistros;
+        } catch (error) {
+            contenedorRegistros.innerHTML = `
+                <div class="text-danger small">No se pudieron cargar los registros recientes desde MySQL.</div>
+            `;
+        }
     }
 
+    cargarRegistrosRecientesDesdeBD();
 
     const btnLogout =
         document.getElementById("logoutBtn") ||
@@ -205,6 +250,7 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 });
+
 
 
 

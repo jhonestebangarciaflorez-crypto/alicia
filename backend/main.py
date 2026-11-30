@@ -9,10 +9,10 @@ from app.api.usuarios import router as usuarios_router
 
 from app.api.fichas import router as fichas_router
 from app.models.ficha import Ficha
-# 1. Crear automáticamente las tablas en MySQL si aún no existen
+
 Base.metadata.create_all(bind=engine)
 
-# 2. Inicializar la aplicación FastAPI como API REST
+
 app = FastAPI(
     title="A.L.I.C.I.A API",
     description="Asistente Local con Inteligencia Cognitiva e Interacción Académica",

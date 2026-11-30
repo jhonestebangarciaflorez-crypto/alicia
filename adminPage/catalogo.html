@@ -180,22 +180,30 @@
                     </div>
                 </div>
 
-                <!-- COLUMNA DERECHA: Panel de Detalle y Tutor IA (OCULTO por defecto con d-none) -->
+                <!-- COLUMNA DERECHA: Panel de Detalle y Tutor IA -->
                 <div class="col-lg-5 d-none" id="panelDerecho">
                     <div class="card border-0 shadow-sm rounded-4 p-4 bg-white mb-3" id="cardDetalleContenido">
-                        <!-- Contenido dinámico al abrir el tema -->
+                        <!-- Contenido dinamico-->
                     </div>
 
                     <!-- Caja de chat del Tutor IA -->
                     <div class="card border-0 shadow-sm rounded-4 p-3 bg-white">
-                        <div class="input-group">
-                            <input type="text" class="form-control border-0 shadow-none" placeholder="Escribe tu duda... (Enter para enviar)">
-                            <button class="btn text-white rounded-pill px-3" style="background-color: #6366f1;">
-                                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                    <path d="M10 4V16M10 4L5 9M10 4L15 9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                                </svg>
-                            </button>
+                        <div id="historialChatIA" class="d-flex flex-column gap-2 mb-3 overflow-y-auto" style="max-height: 260px;">
+                            <div class="p-2 rounded-3 bg-light text-muted small">
+                                Haz una pregunta sobre el tema abierto para iniciar con ALICIA.
+                            </div>
                         </div>
+
+                        <form id="formChatIA">
+                            <div class="input-group">
+                                <input type="text" id="inputPreguntaIA" class="form-control border-0 shadow-none" placeholder="Escribe tu duda... (Enter para enviar)" autocomplete="off">
+                                <button type="submit" id="btnEnviarPreguntaIA" class="btn text-white rounded-pill px-3" style="background-color: #6366f1;">
+                                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                        <path d="M10 4V16M10 4L5 9M10 4L15 9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </form>
                         <div class="text-center mt-2">
                             <small class="text-muted" style="font-size: 0.7rem;">Método socrático · No entrega código (RN-5.1)</small>
                         </div>
